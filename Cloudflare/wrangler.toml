@@ -10,7 +10,7 @@ run_worker_first = ["/api/*", "/uploads/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "fantuan-xiaozhao"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "45df41b3-9b90-4640-9cc0-cdcbae76a8b1"
 
 [[r2_buckets]]
 binding = "IMAGES"
