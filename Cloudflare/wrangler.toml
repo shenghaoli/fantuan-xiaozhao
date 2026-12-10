@@ -1,0 +1,17 @@
+name = "fantuan-xiaozhao"
+main = "src/index.js"
+compatibility_date = "2026-12-10"
+
+[assets]
+directory = "../Web"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/uploads/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fantuan-xiaozhao"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "fantuan-xiaozhao-images"
