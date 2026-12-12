@@ -30,9 +30,11 @@ function decodeDataUrl(dataUrl) {
 
 function mergeState(current, incoming) {
   if (!current) return incoming;
+  const deletedOrderIds = new Set([...(current.deletedOrderIds || []), ...(incoming.deletedOrderIds || [])]);
   const byId = new Map((current.orders || []).map(order => [order.id, order]));
   for (const order of incoming.orders || []) byId.set(order.id, order);
-  return { ...incoming, orders: [...byId.values()].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || Number(a.createdAt || 0) - Number(b.createdAt || 0)) };
+  const orders = [...byId.values()].filter(order => !deletedOrderIds.has(order.id)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || Number(a.createdAt || 0) - Number(b.createdAt || 0));
+  return { ...incoming, orders, deletedOrderIds: [...deletedOrderIds] };
 }
 
 async function api(request, env) {
@@ -42,6 +44,18 @@ async function api(request, env) {
   if (url.pathname === '/api/state' && request.method === 'GET') {
     const row = await env.DB.prepare('SELECT state_json FROM app_state WHERE key = ?').bind(STATE_KEY).first();
     return json(row ? JSON.parse(row.state_json) : { categories: [], items: [], orders: [] });
+  }
+
+  if (url.pathname.startsWith('/api/orders/') && request.method === 'DELETE') {
+    const id = decodeURIComponent(url.pathname.slice('/api/orders/'.length));
+    const row = await env.DB.prepare('SELECT state_json FROM app_state WHERE key = ?').bind(STATE_KEY).first();
+    const state = row ? JSON.parse(row.state_json) : { categories: [], items: [], orders: [] };
+    state.orders = (state.orders || []).filter(order => order.id !== id);
+    state.deletedOrderIds = [...new Set([...(state.deletedOrderIds || []), id])];
+    await env.DB.prepare(`INSERT INTO app_state (key, state_json, updated_at) VALUES (?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET state_json = excluded.state_json, updated_at = excluded.updated_at`)
+      .bind(STATE_KEY, JSON.stringify(state), new Date().toISOString()).run();
+    return json({ ok: true });
   }
 
   if (url.pathname === '/api/state' && request.method === 'POST') {
